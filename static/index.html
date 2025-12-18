@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Anki 英语音频卡片生成器</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css" rel="stylesheet">
+  <style>
+    :root {
+      --accent: #3dd6a0;
+      --dark: #0f172a;
+      --panel: rgba(255,255,255,0.04);
+    }
+    body { font-family: 'Space Grotesk', 'Helvetica Neue', Arial, sans-serif; background: radial-gradient(120% 120% at 10% 10%, #0ea5e9 0%, #0f172a 45%, #050914 100%); color: #e2e8f0; }
+    .glass { background: var(--panel); border: 1px solid rgba(255,255,255,0.08); backdrop-filter: blur(6px); }
+    .accent { color: var(--accent); }
+  </style>
+</head>
+<body class="min-h-screen">
+  <header class="px-6 py-6 md:px-12">
+    <div class="max-w-6xl mx-auto flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+      <div>
+        <p class="uppercase tracking-[0.2em] text-xs text-slate-400">Anki toolkit</p>
+        <h1 class="text-3xl md:text-4xl font-semibold leading-tight">英语音频卡片生成器</h1>
+        <p class="text-slate-300 mt-2">上传音频与字幕，自动按句切分、预览，导出 apkg 或推送到 Anki。</p>
+      </div>
+      <div class="text-sm text-slate-300 space-y-1 glass px-3 py-2 rounded-lg">
+        <div>支持格式：mp3 / wav / m4a；字幕 srt / ass / vtt</div>
+        <div>大小上限：200MB | 默认牌组：<span class="font-semibold">English::Audio::{字幕名}</span></div>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-6xl mx-auto px-6 md:px-12 pb-16 space-y-6">
+    <section class="glass rounded-2xl p-6 md:p-8 shadow-xl">
+      <form id="uploadForm" class="grid md:grid-cols-2 gap-6">
+        <div class="space-y-4">
+          <h2 class="text-xl font-semibold flex items-center gap-2">1) 上传素材</h2>
+          <label class="block">
+            <span class="text-sm text-slate-300">音频文件 *</span>
+            <input type="file" name="audio" accept="audio/*" required class="mt-1 w-full rounded-lg bg-slate-800/50 border border-slate-700 p-2">
+          </label>
+          <label class="block">
+            <span class="text-sm text-slate-300">英文字幕 *</span>
+            <input type="file" name="subtitle_en" accept=".srt,.ass,.vtt" required class="mt-1 w-full rounded-lg bg-slate-800/50 border border-slate-700 p-2">
+          </label>
+          <label class="block">
+            <span class="text-sm text-slate-300">中文字幕 (可选)</span>
+            <input type="file" name="subtitle_zh" accept=".srt,.ass,.vtt" class="mt-1 w-full rounded-lg bg-slate-800/50 border border-slate-700 p-2">
+          </label>
+        </div>
+
+        <div class="space-y-4">
+          <h2 class="text-xl font-semibold flex items-center gap-2">2) 参数</h2>
+          <div class="grid grid-cols-2 gap-3">
+            <label class="block">
+              <span class="text-sm text-slate-300">句子数/卡</span>
+              <input type="number" name="sentences_per_card" value="1" min="1" class="mt-1 w-full rounded-lg bg-slate-800/50 border border-slate-700 p-2">
+            </label>
+            <label class="block">
+              <span class="text-sm text-slate-300">Deck 名称</span>
+              <input id="deckName" type="text" name="deck_name" placeholder="默认为 English::Audio::字幕名" class="mt-1 w-full rounded-lg bg-slate-800/50 border border-slate-700 p-2">
+            </label>
+          </div>
+          <label class="block">
+            <span class="text-sm text-slate-300">标签 (逗号分隔)</span>
+            <input id="tagsInput" type="text" name="tags" placeholder="listening, shadowing" class="mt-1 w-full rounded-lg bg-slate-800/50 border border-slate-700 p-2">
+          </label>
+          <div class="flex items-center gap-3">
+            <label class="inline-flex items-center gap-2">
+              <input type="checkbox" name="use_llm_translation" class="accent" />
+              <span class="text-sm text-slate-300">缺少中文字幕时调用 OpenRouter 翻译</span>
+            </label>
+            <label class="inline-flex items-center gap-2">
+              <input type="checkbox" name="skip_chinese" class="accent" />
+              <span class="text-sm text-slate-300">仅英文卡片（跳过中文字幕/翻译，加速处理）</span>
+            </label>
+            <select name="llm_model" class="rounded-lg bg-slate-800/50 border border-slate-700 p-2 text-sm">
+              <option value="gpt-4o-mini">gpt-4o-mini</option>
+              <option value="gpt-4o-mini-tts">gpt-4o-mini-tts</option>
+              <option value="gpt-4o">gpt-4o</option>
+            </select>
+          </div>
+          <button type="submit" class="w-full bg-emerald-500 hover:bg-emerald-400 text-slate-900 font-semibold rounded-lg py-3 transition transform hover:-translate-y-0.5">生成预览</button>
+          <p id="status" class="text-sm text-slate-300"></p>
+        </div>
+      </form>
+    </section>
+
+    <section class="glass rounded-2xl p-6 md:p-8 shadow-xl space-y-4">
+      <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
+        <div>
+          <h2 class="text-xl font-semibold">3) 预览前 10 张卡片</h2>
+          <p class="text-slate-300 text-sm">确认无误后可导出 apkg 或推送到 AnkiConnect。</p>
+          <div id="warnings" class="text-amber-300 text-sm mt-1 space-y-1"></div>
+        </div>
+        <div class="flex flex-wrap gap-3">
+          <button id="exportApkg" class="bg-cyan-400 text-slate-900 font-semibold px-4 py-2 rounded-lg disabled:opacity-50">导出 apkg</button>
+          <button id="exportAnki" class="bg-slate-100 text-slate-900 font-semibold px-4 py-2 rounded-lg disabled:opacity-50">推送到 AnkiConnect</button>
+        </div>
+      </div>
+      <div id="preview" class="grid md:grid-cols-2 gap-4"></div>
+    </section>
+  </main>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
